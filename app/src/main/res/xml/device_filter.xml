@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Realtek RTL8152 / RTL8153 USB Ethernet adapters -->
+    <usb-device
+        product-id="0x8152"
+        vendor-id="0x0bda" />
+    <usb-device
+        product-id="0x8153"
+        vendor-id="0x0bda" />
+    <!-- ASIX AX88179 / AX88178A USB 3.0/2.0 Gigabit Ethernet -->
+    <usb-device
+        product-id="0x1790"
+        vendor-id="0x0b95" />
+    <usb-device
+        product-id="0x178a"
+        vendor-id="0x0b95" />
+    <!-- CDC-ECM Generic Ethernet Control Models -->
+    <usb-device
+        class="2"
+        protocol="0"
+        subclass="6" />
+</resources>
