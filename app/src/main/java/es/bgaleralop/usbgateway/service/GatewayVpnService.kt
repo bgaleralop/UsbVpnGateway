@@ -34,7 +34,7 @@ class GatewayVpnService : VpnService() {
         const val EXTRA_STATIC_IP = "extra_static_ip"
         private const val NOTIFICATION_CHANNEL_ID = "usb_gateway_channel"
         private const val NOTIFICATION_ID = 1001
-        private const val DEFAULT_IP = "192.168.1.2"
+        const val DEFAULT_IP = "192.168.1.2"
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
