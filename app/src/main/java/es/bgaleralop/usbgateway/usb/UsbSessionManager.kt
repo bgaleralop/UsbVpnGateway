@@ -28,6 +28,14 @@ object UsbSessionManager {
 
     private var usbInterface: UsbInterface? = null
 
+    /**
+     * Conecta con el dispositivo USB especificado.
+     *
+     * @param usbManager Objeto UsbManager de Android.
+     * @param device Dispositivo USB a conectar.
+     *
+     * @return True si la conexión fue exitosa, false en caso contrario.
+     */
     fun bindDevice(usbManager: UsbManager, device: UsbDevice): Boolean {
         for (i in 0 until device.interfaceCount) {
             val intf = device.getInterface(i)
@@ -64,6 +72,9 @@ object UsbSessionManager {
         return false
     }
 
+    /**
+     * Cierra la sesión actual de USB.
+     */
     fun closeSession() {
         try {
             usbInterface?.let { intf ->
