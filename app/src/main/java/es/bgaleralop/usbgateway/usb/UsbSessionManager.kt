@@ -6,6 +6,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * transferencia masiva (bulk endpoints) y gestionar los permisos de USB Host.
  */
 object UsbSessionManager {
+    private val TAG = "USBGATEWAY-USBMANAGER"
     private val _connectionState = MutableStateFlow<String>("Desconectado")
     val connectionState = _connectionState.asStateFlow()
 
@@ -37,6 +39,8 @@ object UsbSessionManager {
      * @return True si la conexión fue exitosa, false en caso contrario.
      */
     fun bindDevice(usbManager: UsbManager, device: UsbDevice): Boolean {
+        Log.i(TAG, "Launching USB Connection in ${device.deviceName}")
+
         for (i in 0 until device.interfaceCount) {
             val intf = device.getInterface(i)
             //Buscamos interfaz de comunicación de red o CDC/Vendor specifica
@@ -64,11 +68,14 @@ object UsbSessionManager {
                     bulkOutEndPoint = tempOut
                     _connectionState.value =
                         "Conectado a ${device.deviceName} (${device.vendorId}:${device.productId})"
+                    Log.i(TAG, "USB Connection Established")
                     return true
                 }
             }
         }
         _connectionState.value = "Error: Endpoints USB no compatibles"
+
+        Log.w(TAG, "Cannot establish USB Connection")
         return false
     }
 
@@ -76,13 +83,16 @@ object UsbSessionManager {
      * Cierra la sesión actual de USB.
      */
     fun closeSession() {
+
         try {
             usbInterface?.let { intf ->
                 usbConnection?.releaseInterface(intf)
             }
             usbConnection?.close()
+            Log.i(TAG, "Connection Closed")
         } catch (e: Exception) {
             e.printStackTrace()
+            Log.e(TAG, "Error Closing Connection: ${e.printStackTrace()}")
         } finally {
             activeDevice = null
             usbConnection = null
@@ -90,6 +100,7 @@ object UsbSessionManager {
             bulkOutEndPoint = null
             usbInterface = null
             _connectionState.value = "Desconectado"
+            Log.i(TAG, "USB Connection Closed")
         }
     }
 }

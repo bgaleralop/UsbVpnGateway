@@ -1,6 +1,7 @@
 package es.bgaleralop.usbgateway.network
 
 import android.os.ParcelFileDescriptor
+import android.util.Log
 import es.bgaleralop.usbgateway.usb.UsbSessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 class UsbEthernetBridge(
     private val tunParcelFileDescriptor: ParcelFileDescriptor
 ) {
+    private val TAG = "USBGATEWAY-BRIDGE"
     private val isRunning = AtomicBoolean(false)
     private val inputStream = FileInputStream(tunParcelFileDescriptor.fileDescriptor)
     private val outputStream = FileOutputStream(tunParcelFileDescriptor.fileDescriptor)
@@ -60,6 +62,7 @@ class UsbEthernetBridge(
         isRunning.store(true)
         // Lanzamos hilos concurrentes para lectura/escritura bidireccional en Dispatchers.IO
         coroutineScope {
+            Log.i(TAG, "Bridge Started")
             launchTunnelToUsb()
             launchUsbToTunnel()
         }
@@ -72,8 +75,10 @@ class UsbEthernetBridge(
         isRunning.store(false)
         try {
             tunParcelFileDescriptor.close()
+            Log.i(TAG, "Bridge Stopped")
         } catch (e: Exception) {
             e.printStackTrace()
+            Log.e(TAG, "Problem Stopping Bridge: ${e.message}")
         }
     }
 
@@ -81,22 +86,30 @@ class UsbEthernetBridge(
      * Envía paquetes IP desde la interfaz TUN hacia el dispositivo USB.
      */
     private fun CoroutineScope.launchTunnelToUsb() = launch(Dispatchers.IO) {
+        Log.i(TAG, "Launching Tunnel to Usb")
         val buffer = ByteArray(MTU_BUFFER_SIZE)
         val connection = UsbSessionManager.usbConnection
         val outEndpoint = UsbSessionManager.bulkOutEndPoint
 
-        if (connection == null || outEndpoint == null) return@launch
+        if (connection == null || outEndpoint == null) {
+            Log.w(
+                TAG,
+                "Cannot establish connection Tun-Usb: connection = $connection and outEndpoint = $outEndpoint"
+            )
+            return@launch
+        }
 
         while (isRunning.load() && isActive) {
             try {
                 val length = inputStream.read(buffer)
                 if (length > 0) {
-                    //Procesamoiento de Capa 3 a Capa 2 (Encapsulación Ethernet)
+                    //Procesamiento de Capa 3 a Capa 2 (Encapsulación Ethernet)
                     val ethernetFrame = encapsulateIpPacketToEthernet(buffer, length)
                     // Transferencia masiva física por USB hacia el dispositivo externo
                     connection.bulkTransfer(outEndpoint, ethernetFrame, ethernetFrame.size, 1000)
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "Error processing outcoming data: ${e.printStackTrace()}")
                 if (!isRunning.load()) break
                 e.printStackTrace()
             }
@@ -107,11 +120,18 @@ class UsbEthernetBridge(
      * Envía paquetes IP desde el dispositivo USB hacia la interfaz TUN.
      */
     private fun CoroutineScope.launchUsbToTunnel() = launch(Dispatchers.IO) {
+        Log.i(TAG, "Launching Usb to Tunnel")
         val buffer = ByteArray(MTU_BUFFER_SIZE)
         val connection = UsbSessionManager.usbConnection
         val inEndpoint = UsbSessionManager.bulkInEndpoint
 
-        if (connection == null || inEndpoint == null) return@launch
+        if (connection == null || inEndpoint == null) {
+            Log.w(
+                TAG,
+                "Cannot establish connection Usb-Tun: connection = $connection and inEndpoint = $inEndpoint"
+            )
+            return@launch
+        }
 
         while (isRunning.load() && isActive) {
             try {
@@ -122,6 +142,7 @@ class UsbEthernetBridge(
                     outputStream.write(buffer, ETHERNET_HEAD_SIZE, ipPacketLength)
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "Error processing incoming data: ${e.printStackTrace()}")
                 if (!isRunning.load()) break
                 e.printStackTrace()
             }
@@ -147,6 +168,8 @@ class UsbEthernetBridge(
         val frameSize = ETHERNET_HEAD_SIZE + length
         val frame = ByteArray(frameSize)
         val destMac = resolveDestinationMac(ipPacket, length)
+
+        Log.i(TAG, "Encapsulated packet to destMac: ${destMac.contentToString()}")
 
         // Copiar MAC Destino
         System.arraycopy(destMac, 0, frame, 0, 6)
